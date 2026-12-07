@@ -1,5 +1,5 @@
 using Norma_Bot.Models;
-using Npgsql;
+using Microsoft.Data.Sqlite;
 using System.Collections.Concurrent;
 
 namespace Norma_Bot.Data;
@@ -14,7 +14,7 @@ public sealed class ReactionRoleRepository
     {
         _connectionString = string.IsNullOrWhiteSpace(connectionString)
             ? null
-            : NormalizeConnectionString(connectionString);
+            : connectionString;
     }
 
     public bool IsPersistent => _connectionString is not null;
@@ -46,9 +46,9 @@ public sealed class ReactionRoleRepository
             );
             """;
 
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
         await command.ExecuteNonQueryAsync();
     }
 
@@ -68,9 +68,9 @@ public sealed class ReactionRoleRepository
                 channel_id = EXCLUDED.channel_id;
             """;
 
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
         command.Parameters.AddWithValue("guildId", message.GuildId.ToString());
         command.Parameters.AddWithValue("channelId", message.ChannelId.ToString());
         command.Parameters.AddWithValue("messageId", message.MessageId.ToString());
@@ -92,9 +92,9 @@ public sealed class ReactionRoleRepository
             WHERE guild_id = @guildId AND message_id = @messageId;
             """;
 
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
         command.Parameters.AddWithValue("guildId", guildId.ToString());
         command.Parameters.AddWithValue("messageId", messageId.ToString());
 
@@ -124,9 +124,9 @@ public sealed class ReactionRoleRepository
                 role_id = EXCLUDED.role_id;
             """;
 
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
         command.Parameters.AddWithValue("messageId", mapping.MessageId.ToString());
         command.Parameters.AddWithValue("emojiKey", mapping.EmojiKey);
         command.Parameters.AddWithValue("emojiValue", mapping.EmojiValue);
@@ -156,9 +156,9 @@ public sealed class ReactionRoleRepository
               AND r.emoji_key = @emojiKey;
             """;
 
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
         command.Parameters.AddWithValue("guildId", guildId.ToString());
         command.Parameters.AddWithValue("messageId", messageId.ToString());
         command.Parameters.AddWithValue("emojiKey", emojiKey);
@@ -176,24 +176,4 @@ public sealed class ReactionRoleRepository
             ulong.Parse(reader.GetString(5)));
     }
 
-    private static string NormalizeConnectionString(string value)
-    {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != "postgres" && uri.Scheme != "postgresql"))
-        {
-            return value;
-        }
-
-        var userInfo = uri.UserInfo.Split(':', 2);
-        var builder = new NpgsqlConnectionStringBuilder
-        {
-            Host = uri.Host,
-            Port = uri.IsDefaultPort ? 5432 : uri.Port,
-            Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
-            Username = Uri.UnescapeDataString(userInfo[0]),
-            Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty
-        };
-
-        return builder.ConnectionString;
-    }
 }

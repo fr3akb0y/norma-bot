@@ -1,6 +1,7 @@
 using Fluxer.Net;
 using Fluxer.Net.Commands;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Data.Sqlite;
 using Norma_Bot.Data;
 using Norma_Bot.Services;
 using Norma_Bot.Services.GameNotifications;
@@ -27,13 +28,30 @@ public class Program
         string token = configuration["Fluxer:Token"]
             ?? throw new Exception("Fluxer token is missing.");
 
-        string? databaseConnectionString = configuration["Database:ConnectionString"]
-            ?? configuration["DATABASE_URL"];
+        string? configuredDatabasePath = configuration["Database:Path"];
+        string? railwayVolumePath = configuration["RAILWAY_VOLUME_MOUNT_PATH"];
 
-        if (string.IsNullOrWhiteSpace(databaseConnectionString))
+        string databasePath = !string.IsNullOrWhiteSpace(configuredDatabasePath)
+            ? configuredDatabasePath
+            : !string.IsNullOrWhiteSpace(railwayVolumePath)
+                ? Path.Combine(railwayVolumePath, "norma.db")
+                : Path.Combine(AppContext.BaseDirectory, "data", "norma.db");
+
+        string fullDatabasePath = Path.GetFullPath(databasePath);
+        string? databaseDirectory = Path.GetDirectoryName(fullDatabasePath);
+
+        if (!string.IsNullOrWhiteSpace(databaseDirectory))
+            Directory.CreateDirectory(databaseDirectory);
+
+        string databaseConnectionString = new SqliteConnectionStringBuilder
         {
-            Console.WriteLine("No database configured. Using in-memory test storage; data will reset when the bot stops.");
-        }
+            DataSource = fullDatabasePath,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Cache = SqliteCacheMode.Shared,
+            Pooling = true
+        }.ToString();
+
+        Console.WriteLine($"SQLite database: {fullDatabasePath}");
 
         var gatewayLogger = new LoggerConfiguration()
             .MinimumLevel.Warning()

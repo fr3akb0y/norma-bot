@@ -1,5 +1,5 @@
 using Norma_Bot.Models.Hoyoverse;
-using Npgsql;
+using Microsoft.Data.Sqlite;
 using System.Collections.Concurrent;
 
 namespace Norma_Bot.Data;
@@ -17,7 +17,7 @@ public sealed class HoyoverseRepository
     {
         _connectionString = string.IsNullOrWhiteSpace(connectionString)
             ? null
-            : NormalizeConnectionString(connectionString);
+            : connectionString;
     }
 
     public bool IsPersistent => _connectionString is not null;
@@ -70,9 +70,9 @@ public sealed class HoyoverseRepository
         );
         """;
 
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
         await command.ExecuteNonQueryAsync();
     }
 
@@ -114,10 +114,10 @@ public sealed class HoyoverseRepository
             zenless_role_id = EXCLUDED.zenless_role_id;
         """;
 
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
 
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
 
         command.Parameters.AddWithValue(
             "guild",
@@ -173,12 +173,12 @@ public sealed class HoyoverseRepository
         """;
 
         await using var connection =
-            new NpgsqlConnection(_connectionString);
+            new SqliteConnection(_connectionString);
         
         await connection.OpenAsync();
         
         await using var command =
-            new NpgsqlCommand(sql, connection);
+            new SqliteCommand(sql, connection);
         
         command.Parameters.AddWithValue(
             "guildId",
@@ -206,12 +206,12 @@ public sealed class HoyoverseRepository
             return _memoryInitializedGames.ContainsKey(game);
 
         const string sql = "SELECT initialized FROM hoyoverse_code_state WHERE game = @game;";
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
         command.Parameters.AddWithValue("game", game);
         var result = await command.ExecuteScalarAsync();
-        return result is bool value && value;
+        return result is not null && Convert.ToInt64(result) != 0;
     }
 
     public async Task<HashSet<string>> GetCodesAsync(string game)
@@ -226,9 +226,9 @@ public sealed class HoyoverseRepository
 
         const string sql = "SELECT code FROM hoyoverse_codes WHERE game = @game;";
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
         command.Parameters.AddWithValue("game", game);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
@@ -250,11 +250,11 @@ public sealed class HoyoverseRepository
             return;
         }
 
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var transaction = await connection.BeginTransactionAsync();
+        await using var transaction = connection.BeginTransaction();
 
-        await using (var delete = new NpgsqlCommand("DELETE FROM hoyoverse_codes WHERE game = @game;", connection, transaction))
+        await using (var delete = new SqliteCommand("DELETE FROM hoyoverse_codes WHERE game = @game;", connection, transaction))
         {
             delete.Parameters.AddWithValue("game", game);
             await delete.ExecuteNonQueryAsync();
@@ -262,7 +262,7 @@ public sealed class HoyoverseRepository
 
         foreach (var code in normalized)
         {
-            await using var insert = new NpgsqlCommand(
+            await using var insert = new SqliteCommand(
                 "INSERT INTO hoyoverse_codes (game, code) VALUES (@game, @code) ON CONFLICT DO NOTHING;",
                 connection, transaction);
             insert.Parameters.AddWithValue("game", game);
@@ -270,7 +270,7 @@ public sealed class HoyoverseRepository
             await insert.ExecuteNonQueryAsync();
         }
 
-        await using (var state = new NpgsqlCommand(
+        await using (var state = new SqliteCommand(
             "INSERT INTO hoyoverse_code_state (game, initialized) VALUES (@game, TRUE) ON CONFLICT (game) DO UPDATE SET initialized = TRUE;",
             connection, transaction))
         {
@@ -288,9 +288,9 @@ public sealed class HoyoverseRepository
             return _memoryEventWarnings.ContainsKey((game, eventId, endUnix));
 
         const string sql = "SELECT 1 FROM hoyoverse_event_warnings WHERE game=@game AND event_id=@eventId AND end_unix=@endUnix;";
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
         command.Parameters.AddWithValue("game", game);
         command.Parameters.AddWithValue("eventId", eventId);
         command.Parameters.AddWithValue("endUnix", endUnix);
@@ -307,9 +307,9 @@ public sealed class HoyoverseRepository
         }
 
         const string sql = "INSERT INTO hoyoverse_event_warnings (game,event_id,end_unix) VALUES (@game,@eventId,@endUnix) ON CONFLICT DO NOTHING;";
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
         command.Parameters.AddWithValue("game", game);
         command.Parameters.AddWithValue("eventId", eventId);
         command.Parameters.AddWithValue("endUnix", endUnix);
@@ -327,29 +327,11 @@ public sealed class HoyoverseRepository
         }
 
         const string sql = "DELETE FROM hoyoverse_event_warnings WHERE end_unix < @endUnix;";
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new SqliteCommand(sql, connection);
         command.Parameters.AddWithValue("endUnix", unix);
         await command.ExecuteNonQueryAsync();
-    }
-
-    private static string NormalizeConnectionString(string value)
-    {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != "postgres" && uri.Scheme != "postgresql"))
-            return value;
-
-        var userInfo = uri.UserInfo.Split(':', 2);
-        var builder = new NpgsqlConnectionStringBuilder
-        {
-            Host = uri.Host,
-            Port = uri.IsDefaultPort ? 5432 : uri.Port,
-            Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
-            Username = Uri.UnescapeDataString(userInfo[0]),
-            Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty
-        };
-        return builder.ConnectionString;
     }
 
     public async Task<List<HoyoverseNotificationConfig>> GetAllConfigsAsync()
@@ -372,12 +354,12 @@ public sealed class HoyoverseRepository
         var result = new List<HoyoverseNotificationConfig>();
     
         await using var connection =
-            new NpgsqlConnection(_connectionString);
+            new SqliteConnection(_connectionString);
     
         await connection.OpenAsync();
     
         await using var command =
-            new NpgsqlCommand(sql, connection);
+            new SqliteCommand(sql, connection);
     
         await using var reader =
             await command.ExecuteReaderAsync();

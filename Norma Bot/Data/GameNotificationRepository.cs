@@ -1,5 +1,5 @@
 using Norma_Bot.Models.GameNotifications;
-using Npgsql;
+using Microsoft.Data.Sqlite;
 using System.Collections.Concurrent;
 
 namespace Norma_Bot.Data;
@@ -30,7 +30,7 @@ public sealed class GameNotificationRepository
         _connectionString =
             string.IsNullOrWhiteSpace(connectionString)
                 ? null
-                : NormalizeConnectionString(connectionString);
+                : connectionString;
     }
 
     public bool IsPersistent =>
@@ -74,12 +74,12 @@ public sealed class GameNotificationRepository
             """;
 
         await using var connection =
-            new NpgsqlConnection(_connectionString);
+            new SqliteConnection(_connectionString);
 
         await connection.OpenAsync();
 
         await using var command =
-            new NpgsqlCommand(sql, connection);
+            new SqliteCommand(sql, connection);
 
         await command.ExecuteNonQueryAsync();
     }
@@ -117,12 +117,12 @@ public sealed class GameNotificationRepository
             """;
 
         await using var connection =
-            new NpgsqlConnection(_connectionString);
+            new SqliteConnection(_connectionString);
 
         await connection.OpenAsync();
 
         await using var command =
-            new NpgsqlCommand(sql, connection);
+            new SqliteCommand(sql, connection);
 
         command.Parameters.AddWithValue(
             "guildId",
@@ -171,12 +171,12 @@ public sealed class GameNotificationRepository
             new List<GameNotificationConfig>();
 
         await using var connection =
-            new NpgsqlConnection(_connectionString);
+            new SqliteConnection(_connectionString);
 
         await connection.OpenAsync();
 
         await using var command =
-            new NpgsqlCommand(sql, connection);
+            new SqliteCommand(sql, connection);
 
         command.Parameters.AddWithValue(
             "game",
@@ -214,12 +214,12 @@ public sealed class GameNotificationRepository
             """;
 
         await using var connection =
-            new NpgsqlConnection(_connectionString);
+            new SqliteConnection(_connectionString);
 
         await connection.OpenAsync();
 
         await using var command =
-            new NpgsqlCommand(sql, connection);
+            new SqliteCommand(sql, connection);
 
         command.Parameters.AddWithValue(
             "game",
@@ -228,7 +228,7 @@ public sealed class GameNotificationRepository
         var result =
             await command.ExecuteScalarAsync();
 
-        return result is bool value && value;
+        return result is not null && Convert.ToInt64(result) != 0;
     }
 
     public async Task<HashSet<string>>
@@ -257,12 +257,12 @@ public sealed class GameNotificationRepository
                 StringComparer.OrdinalIgnoreCase);
 
         await using var connection =
-            new NpgsqlConnection(_connectionString);
+            new SqliteConnection(_connectionString);
 
         await connection.OpenAsync();
 
         await using var command =
-            new NpgsqlCommand(sql, connection);
+            new SqliteCommand(sql, connection);
 
         command.Parameters.AddWithValue(
             "game",
@@ -318,15 +318,15 @@ public sealed class GameNotificationRepository
         }
 
         await using var connection =
-            new NpgsqlConnection(_connectionString);
+            new SqliteConnection(_connectionString);
 
         await connection.OpenAsync();
 
         await using var transaction =
-            await connection.BeginTransactionAsync();
+            connection.BeginTransaction();
 
         await using (
-            var delete = new NpgsqlCommand(
+            var delete = new SqliteCommand(
                 """
                 DELETE FROM game_codes
                 WHERE game = @game;
@@ -344,7 +344,7 @@ public sealed class GameNotificationRepository
         foreach (var code in normalized)
         {
             await using var insert =
-                new NpgsqlCommand(
+                new SqliteCommand(
                     """
                     INSERT INTO game_codes
                         (game, code)
@@ -367,7 +367,7 @@ public sealed class GameNotificationRepository
         }
 
         await using (
-            var state = new NpgsqlCommand(
+            var state = new SqliteCommand(
                 """
                 INSERT INTO game_code_state
                     (game, initialized)
@@ -419,12 +419,12 @@ public sealed class GameNotificationRepository
             """;
 
         await using var connection =
-            new NpgsqlConnection(_connectionString);
+            new SqliteConnection(_connectionString);
 
         await connection.OpenAsync();
 
         await using var command =
-            new NpgsqlCommand(sql, connection);
+            new SqliteCommand(sql, connection);
 
         command.Parameters.AddWithValue(
             "game",
@@ -481,12 +481,12 @@ public sealed class GameNotificationRepository
             """;
 
         await using var connection =
-            new NpgsqlConnection(_connectionString);
+            new SqliteConnection(_connectionString);
 
         await connection.OpenAsync();
 
         await using var command =
-            new NpgsqlCommand(sql, connection);
+            new SqliteCommand(sql, connection);
 
         command.Parameters.AddWithValue(
             "game",
@@ -532,12 +532,12 @@ public sealed class GameNotificationRepository
             """;
 
         await using var connection =
-            new NpgsqlConnection(_connectionString);
+            new SqliteConnection(_connectionString);
 
         await connection.OpenAsync();
 
         await using var command =
-            new NpgsqlCommand(sql, connection);
+            new SqliteCommand(sql, connection);
 
         command.Parameters.AddWithValue(
             "endUnix",
@@ -546,47 +546,4 @@ public sealed class GameNotificationRepository
         await command.ExecuteNonQueryAsync();
     }
 
-    private static string
-        NormalizeConnectionString(string value)
-    {
-        if (!Uri.TryCreate(
-                value,
-                UriKind.Absolute,
-                out var uri)
-            ||
-            (uri.Scheme != "postgres"
-             && uri.Scheme != "postgresql"))
-        {
-            return value;
-        }
-
-        var userInfo =
-            uri.UserInfo.Split(':', 2);
-
-        var builder =
-            new NpgsqlConnectionStringBuilder
-            {
-                Host = uri.Host,
-                Port = uri.IsDefaultPort
-                    ? 5432
-                    : uri.Port,
-
-                Database =
-                    Uri.UnescapeDataString(
-                        uri.AbsolutePath
-                            .TrimStart('/')),
-
-                Username =
-                    Uri.UnescapeDataString(
-                        userInfo[0]),
-
-                Password =
-                    userInfo.Length > 1
-                        ? Uri.UnescapeDataString(
-                            userInfo[1])
-                        : string.Empty
-            };
-
-        return builder.ConnectionString;
-    }
 }

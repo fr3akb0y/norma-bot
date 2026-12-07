@@ -190,6 +190,19 @@ public class Program
 
         await gameNotificationRepository.InitializeAsync();
 
+        string? migrationPostgresUrl =
+            configuration["MIGRATION_POSTGRES_URL"];
+
+        if (!string.IsNullOrWhiteSpace(migrationPostgresUrl))
+        {
+            Console.WriteLine(
+                "MIGRATION_POSTGRES_URL detected.");
+
+            await PostgresToSqliteMigrator.MigrateAsync(
+                migrationPostgresUrl,
+                databaseConnectionString);
+        }
+
         BotServices.GameNotificationRepository =
             gameNotificationRepository;
 

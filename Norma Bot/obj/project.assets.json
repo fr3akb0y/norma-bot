@@ -310,6 +310,22 @@
           }
         }
       },
+      "Npgsql/10.0.4": {
+        "type": "package",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "10.0.0"
+        },
+        "compile": {
+          "lib/net10.0/Npgsql.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/net10.0/Npgsql.dll": {
+            "related": ".xml"
+          }
+        }
+      },
       "Serilog/4.4.0": {
         "type": "package",
         "compile": {
@@ -1049,6 +1065,25 @@
         "packageIcon.png"
       ]
     },
+    "Npgsql/10.0.4": {
+      "sha512": "m2VCpcU9MKD8lLxTn+YaNIRWd+Gz3y/9wIaM+2ifDF24xZ2Kvvjx4CDB2BIgobr1Gj6a/gsdmfz1sQ+kmd7liw==",
+      "type": "package",
+      "path": "npgsql/10.0.4",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "README.md",
+        "lib/net10.0/Npgsql.dll",
+        "lib/net10.0/Npgsql.xml",
+        "lib/net8.0/Npgsql.dll",
+        "lib/net8.0/Npgsql.xml",
+        "lib/net9.0/Npgsql.dll",
+        "lib/net9.0/Npgsql.xml",
+        "npgsql.10.0.4.nupkg.sha512",
+        "npgsql.nuspec",
+        "postgresql.png"
+      ]
+    },
     "Serilog/4.4.0": {
       "sha512": "ZC6Le3rr4TVJJjS4KsQAesxeF1EhW9qcZmmG7eP5Y2G3+gTGkJEUXkq4+tZNPtyp05I0wWOxnIjwtxFweJsObw==",
       "type": "package",
@@ -1274,7 +1309,8 @@
       "Microsoft.Data.Sqlite >= 11.0.0",
       "Microsoft.Extensions.Configuration.EnvironmentVariables >= 10.0.0",
       "Microsoft.Extensions.Configuration.Json >= 10.0.0",
-      "Microsoft.Extensions.Configuration.UserSecrets >= 10.0.0"
+      "Microsoft.Extensions.Configuration.UserSecrets >= 10.0.0",
+      "Npgsql >= 10.0.4"
     ]
   },
   "packageFolders": {
@@ -1349,6 +1385,10 @@
           "Microsoft.Extensions.Configuration.UserSecrets": {
             "target": "Package",
             "version": "[10.0.0, )"
+          },
+          "Npgsql": {
+            "target": "Package",
+            "version": "[10.0.4, )"
           }
         },
         "imports": [

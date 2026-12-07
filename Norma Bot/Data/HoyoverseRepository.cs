@@ -39,15 +39,6 @@ public sealed class HoyoverseRepository
             zenless_role_id TEXT NOT NULL
         );
 
-        ALTER TABLE hoyoverse_notification_config
-            ADD COLUMN IF NOT EXISTS genshin_channel_id TEXT;
-
-        ALTER TABLE hoyoverse_notification_config
-            ADD COLUMN IF NOT EXISTS star_rail_channel_id TEXT;
-
-        ALTER TABLE hoyoverse_notification_config
-            ADD COLUMN IF NOT EXISTS zenless_channel_id TEXT;
-
         CREATE TABLE IF NOT EXISTS hoyoverse_codes
         (
             game TEXT NOT NULL,
